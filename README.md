@@ -1,0 +1,2 @@
+# snitch
+Little Snitch rules
