@@ -1,0 +1,132 @@
+{
+  "name": "MS + Mol Kill Switch",
+  "description": "Defensive deny-only rule group.",
+  "denied-remote-domains": [
+    "molinahealthcare.com",
+    "microsoft.com",
+    "microsoft365.com",
+    "microsoftonline.com",
+    "microsoftonline-p.com",
+    "microsoftonline-p.net",
+    "microsoftazuread-sso.com",
+    "cloud.microsoft",
+    "static.microsoft",
+    "usercontent.microsoft",
+    "microsoftusercontent.com",
+    "msftidentity.com",
+    "msidentity.com",
+    "msauth.net",
+    "msauthimages.net",
+    "msftauth.net",
+    "msftauthimages.net",
+    "windows.net",
+    "office.com",
+    "office365.com",
+    "office.net",
+    "officeapps.live.com",
+    "onmicrosoft.com",
+    "sharepoint.com",
+    "sharepointonline.com",
+    "onedrive.com",
+    "outlook.com",
+    "outlookmobile.com",
+    "live.com",
+    "lync.com",
+    "skype.com",
+    "skypeassets.com",
+    "svc.ms",
+    "sfx.ms",
+    "gfx.ms",
+    "msocdn.com",
+    "msecnd.net",
+    "phonefactor.net",
+    "aadrm.com",
+    "azurerms.com",
+    "acompli.net",
+    "yammer.com",
+    "yammerusercontent.com",
+    "assets-yammer.com",
+    "sway.com",
+    "sway-cdn.com",
+    "sway-extensions.com",
+    "powerapps.com",
+    "powerautomate.com",
+    "azure-apim.net"
+  ],
+  "denied-remote-hosts": [
+    "spoprod-a.akamaihd.net",
+    "mlccdnprod.azureedge.net",
+    "otelrules.azureedge.net",
+    "join.secure.skypeassets.com",
+    "activity.windows.com",
+    "adl.windows.com",
+    "wns.windows.com"
+  ],
+  "denied-remote-notes": "Fail-closed corporate/M365 block: %REMOTE%",
+  "rules": [
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft Teams.app/Contents/MacOS/MSTeams",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft Teams from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft Outlook.app/Contents/MacOS/Microsoft Outlook",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft Outlook from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/OneDrive.app/Contents/MacOS/OneDrive",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft OneDrive from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft Word.app/Contents/MacOS/Microsoft Word",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft Word from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft Excel.app/Contents/MacOS/Microsoft Excel",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft Excel from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft PowerPoint.app/Contents/MacOS/Microsoft PowerPoint",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft PowerPoint from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Microsoft OneNote.app/Contents/MacOS/Microsoft OneNote",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft OneNote from all outbound network access."
+    },
+    {
+      "action": "deny",
+      "process": "/Applications/Company Portal.app/Contents/MacOS/Company Portal",
+      "remote": "any",
+      "direction": "outgoing",
+      "priority": "high",
+      "notes": "Fail-closed: block Microsoft Company Portal from all outbound network access."
+    }
+  ]
+}
