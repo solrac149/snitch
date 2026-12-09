@@ -28,43 +28,34 @@ is_valid_ipv4() {
     (( d >= 0 && d <= 255 ))
 }
 
-query_ipify() {
-    local ip
+query_ip() {
+    setopt localoptions extendedglob
+    local provider="$1" url="$2" ip rc
 
-    ip=$(
-        /usr/bin/curl -4 -fsS \
-            --connect-timeout 2 \
-            --max-time 4 \
-            https://api.ipify.org 2>/dev/null
-    )
-
-    if is_valid_ipv4 "$ip"; then
-        echo "$ip"
-        return 0
+    ip=$(/usr/bin/curl -4 -fsS --connect-timeout 2 --max-time 4 "$url")
+    rc=$?
+    if (( rc != 0 )); then
+        log "$provider lookup failed (curl exit $rc)" >&2
+        return 1
     fi
 
+    # Command substitution removes trailing newlines; trim outer whitespace only.
+    ip="${ip##[[:space:]]#}"
+    ip="${ip%%[[:space:]]#}"
+    if is_valid_ipv4 "$ip"; then
+        print -r -- "$ip"
+        return 0
+    fi
+    log "$provider returned an invalid IPv4 response" >&2
     return 1
 }
 
+query_ipify() {
+    query_ip ipify https://api.ipify.org
+}
+
 query_aws() {
-    local ip
-
-    ip=$(
-        /usr/bin/curl -4 -fsS \
-            --connect-timeout 2 \
-            --max-time 4 \
-            https://checkip.amazonaws.com 2>/dev/null
-    )
-
-    # Remove newline/whitespace returned by AWS.
-    ip="${ip//[[:space:]]/}"
-
-    if is_valid_ipv4 "$ip"; then
-        echo "$ip"
-        return 0
-    fi
-
-    return 1
+    query_ip AWS https://checkip.amazonaws.com
 }
 
 get_public_ip() {
@@ -89,46 +80,61 @@ get_public_ip() {
     return 1
 }
 
+get_state() {
+    local listing line state="" matches=0
+    if ! listing=$("$LS" rulegroup); then
+        log "ERROR: Cannot read Little Snitch rule groups" >&2
+        return 1
+    fi
+    # Exact names only: reject missing, ambiguous, or unknown output.
+    for line in "${(@f)listing}"; do
+        case "$line" in
+            "$BLOCKLIST (enabled)") state=on; (( matches++ )) ;;
+            "$BLOCKLIST (disabled)") state=off; (( matches++ )) ;;
+        esac
+    done
+    if (( matches != 1 )); then
+        log "ERROR: Cannot determine unique state for $BLOCKLIST" >&2
+        return 1
+    fi
+    print -r -- "$state"
+}
+
 set_state() {
-    local NEW_STATE="$1"
+    local desired="$1" actual option
+    [[ "$desired" == on || "$desired" == off ]] || return 1
 
-    # Do nothing if Little Snitch is already in the desired state.
-    if [[ "$NEW_STATE" == "$LAST_STATE" ]]; then
-        return 0
+    if ! actual=$(get_state); then
+        # Never disable protection when its state cannot be inspected.
+        desired=on
     fi
-
-    if [[ "$NEW_STATE" == "on" ]]; then
-
-        if "$LS" rulegroup --enable "$BLOCKLIST"; then
-            LAST_STATE="on"
-            log "Kill switch ENABLED"
-            return 0
-        else
-            log "ERROR: Failed to ENABLE kill switch"
+    if [[ "$actual" != "$desired" ]]; then
+        option=--enable
+        [[ "$desired" == off ]] && option=--disable
+        if ! "$LS" rulegroup "$option" "$BLOCKLIST"; then
+            LAST_STATE=""
+            log "ERROR: Failed to set kill switch $desired" >&2
             return 1
         fi
-
-    else
-
-        if "$LS" rulegroup --disable "$BLOCKLIST"; then
-            LAST_STATE="off"
-            log "Kill switch DISABLED"
-            return 0
-        else
-            log "ERROR: Failed to DISABLE kill switch"
+        if ! actual=$(get_state) || [[ "$actual" != "$desired" ]]; then
+            LAST_STATE=""
+            log "ERROR: Kill switch $desired could not be verified; requesting protection" >&2
+            "$LS" rulegroup --enable "$BLOCKLIST" || \
+                log "ERROR: Failed to request fail-closed protection" >&2
             return 1
         fi
-
     fi
+    if [[ "$LAST_STATE" != "$actual" ]]; then
+        log "Kill switch verified $actual"
+    fi
+    LAST_STATE="$actual"
 }
 
 log "MS/Molina kill-switch daemon started"
 
 while true; do
 
-    CURRENT_IP=$(get_public_ip)
-
-    if [[ -n "$CURRENT_IP" ]]; then
+    if CURRENT_IP=$(get_public_ip); then
 
         # We successfully determined the public IP.
         if (( FAILURES > 0 )); then
@@ -171,13 +177,23 @@ while true; do
 
         elif (( FAILURES >= MAX_FAILURES )); then
 
-            # Tolerate brief lookup failures, but after approximately
-            # 30 seconds of uncertainty, fail closed.
+            # Tolerate brief lookup failures, then fail closed.
+            # Lookup timeouts add to the polling interval.
             if [[ "$LAST_STATE" != "on" ]]; then
-                log "Public IP unavailable for approximately $(( FAILURES * CHECK_INTERVAL )) seconds; failing closed"
+                log "Public IP unavailable for $FAILURES consecutive checks; failing closed"
             fi
 
             set_state "on"
+
+        else
+
+            # Preserve protection during the grace period. Never turn an
+            # enabled group off without a fresh approved-IP result.
+            if [[ "$LAST_STATE" == on ]]; then
+                set_state on
+            elif ! OBSERVED_STATE=$(get_state) || [[ "$OBSERVED_STATE" != off ]]; then
+                set_state on
+            fi
 
         fi
 
